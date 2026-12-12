@@ -31,12 +31,13 @@
 
   let S = null;                        // gesamter Spielstand (wird gespeichert)
   const ui = { lehrer: false, timerId: null, timerRest: null, stempelPos: null, maskottchenBild: false };
+  const live = { verb: null, raum: null, anzahl: 0, status: "", ok: false, zuletzt: "" };
 
   /* ======================================================
      Hilfsfunktionen
      ====================================================== */
   function mische(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-  function speichern() { try { localStorage.setItem(SPEICHER, JSON.stringify(S)); } catch (e) { /* voll/gesperrt */ } }
+  function speichern() { try { localStorage.setItem(SPEICHER, JSON.stringify(S)); } catch (e) { /* voll/gesperrt */ } liveAbgleich(); }
   function istOptionsTyp(f) { return OPTIONSTYPEN.includes(f.typ); }
   function korrektIdx(f) { return f.typ === "wahrschwindel" ? (f.loesung ? 0 : 1) : f.loesung; }
   function modus() { return S.setup.modus; }
@@ -57,6 +58,15 @@
     return p;
   }
   function rangfolge() { return S.teams.map((t, i) => ({ i, t, p: punkte(i) })).sort((a, b) => b.p - a.p); }
+
+  function aktStufe() { return S.phase === "spiel" && S.spielStufe ? S.spielStufe : S.setup.stufe; }
+  // feste Nummer der Frage auf der Handy-Antwortkarte (Ausbaustufe 2), null falls keine Handy-Datei
+  function handyNr(f) {
+    const st = aktStufe();
+    if (!f || !window.MQ_HANDY || !window.QUIZ_HANDY || !window.QUIZ_HANDY[st]) return null;
+    const i = MQ_HANDY.liste(FRAGEN, st).indexOf(f);
+    return i < 0 ? null : i + 1;
+  }
 
   function loesungText(f) {
     if (f.typ === "wahrschwindel") return f.loesung ? "WAHR" : "SCHWINDEL";
@@ -89,6 +99,11 @@
       if (f.typ === "schaetzen" && typeof f.loesung !== "number") fehler.push(n + ": Lösung muss eine Zahl sein");
       if (f.typ === "fehler" && !Array.isArray(f.zeilen)) fehler.push(n + ": Feld „zeilen“ (Beweisschritte) fehlt");
     });
+    if (window.MQ_HANDY) STUFEN.forEach(s => {
+      const abw = MQ_HANDY.abweichung(FRAGEN, s.id);
+      if (abw) fehler.push("Handy-Datei daten/" + s.id + "-ohne-loesung.js " + (abw === "fehlt" ? "fehlt" : "passt nicht mehr zu den Fragen") +
+        " – mit werkzeuge/handy-daten.html neu erzeugen (sonst stimmen die Fragenummern auf den Handys nicht)");
+    });
     if (fehler.length) {
       const w = $("#warnleiste");
       w.innerHTML = '<button onclick="this.parentNode.classList.add(\'versteckt\')">✕</button><b>⚠ Datenprüfung: ' + fehler.length + " Problem(e)</b><br>" + fehler.map(esc).join("<br>");
@@ -103,7 +118,7 @@
     const namen = mische(ZUFALLSNAMEN.slice());
     return {
       stufe: STUFEN[0] ? STUFEN[0].id : null, modus: "pub", kategorien: Object.keys(KATS),
-      proRunde: 5, reihenfolge: "gemischt", timerSek: 60,
+      proRunde: 5, reihenfolge: "gemischt", timerSek: 60, allesOderNichts: false, live: false, raum: null,
       teams: [0, 1, 2, 3].map(i => ({ name: namen[i], farbe: TEAMFARBEN[i] }))
     };
   }
@@ -128,6 +143,11 @@
     $$(".stepper").forEach(sp => { $("output", sp).textContent = st[sp.dataset.feld]; });
     $$("#reihenfolge button").forEach(b => b.classList.toggle("aktiv", b.dataset.wert === st.reihenfolge));
     $("#timer-einstellung").classList.toggle("versteckt", st.modus !== "pub");
+    $("#aon-einstellung").classList.toggle("versteckt", st.modus !== "pub");
+    $$("#aon button").forEach(b => b.classList.toggle("aktiv", (b.dataset.wert === "an") === !!st.allesOderNichts));
+    $("#live-an").checked = !!st.live;
+    $("#live-info").classList.toggle("versteckt", !st.live);
+    renderLiveInfo();
     $("#team-abschnitt").classList.toggle("versteckt", st.modus === "klasse");
 
     $("#team-liste").innerHTML = st.teams.map((t, i) =>
@@ -140,7 +160,7 @@
   }
 
   function bindeSetup() {
-    $("#stufen-kacheln").addEventListener("click", e => { const b = e.target.closest("[data-stufe]"); if (!b) return; S.setup.stufe = b.dataset.stufe; renderSetup(); speichern(); });
+    $("#stufen-kacheln").addEventListener("click", e => { const b = e.target.closest("[data-stufe]"); if (!b) return; S.setup.stufe = b.dataset.stufe; renderSetup(); qrNeu(); speichern(); });
     $("#modus-kacheln").addEventListener("click", e => { const b = e.target.closest("[data-modus]"); if (!b) return; S.setup.modus = b.dataset.modus; renderSetup(); speichern(); });
     $("#kat-liste").addEventListener("change", e => {
       const k = e.target.dataset.kat; if (!k) return;
@@ -158,6 +178,15 @@
       plus.addEventListener("click", e => { e.preventDefault(); aendern(1); });
     });
     $("#reihenfolge").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; e.preventDefault(); S.setup.reihenfolge = b.dataset.wert; renderSetup(); speichern(); });
+    $("#aon").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; e.preventDefault(); S.setup.allesOderNichts = b.dataset.wert === "an"; renderSetup(); speichern(); });
+    $("#live-an").addEventListener("change", e => {
+      S.setup.live = e.target.checked;
+      if (S.setup.live && !S.setup.raum) S.setup.raum = MQ_LIVE.neuerCode();
+      liveStarten(); renderSetup(); qrNeu(); speichern();
+    });
+    $("#live-neu").addEventListener("click", () => {
+      S.setup.raum = MQ_LIVE.neuerCode(); liveStarten(); renderSetup(); qrNeu(); speichern();
+    });
 
     const tl = $("#team-liste");
     tl.addEventListener("input", e => { const z = e.target.closest(".team-zeile"); if (z && e.target.matches("input")) { S.setup.teams[+z.dataset.team].name = e.target.value; speichern(); } });
@@ -195,16 +224,90 @@
     if (typeof QRCode === "undefined") { el.innerHTML = '<p style="color:#333;font-size:1rem;margin:0">QR-Bibliothek nicht geladen<br>(offline?)</p>'; return; }
     new QRCode(el, { text: url, width: groesse, height: groesse, correctLevel: QRCode.CorrectLevel.M });
   }
+  // Adresse im QR-Code: Grundadresse + Stufe (für die Fragetexte) + ggf. Live-Raumcode
+  function qrZiel() {
+    const basis = handyUrl();
+    const param = "stufe=" + encodeURIComponent(aktStufe() || "") + (S.setup.live && S.setup.raum ? "&raum=" + S.setup.raum : "");
+    return basis + (basis.includes("?") ? "&" : "?") + param;
+  }
+  function qrNeu() { if (ui.qrMalen) ui.qrMalen(); }
   function initQr() {
     const inp = $("#qr-url"); inp.value = handyUrl();
-    const malen = () => {
-      qrMalen($("#qr-klein"), inp.value, 300);
+    const malen = ui.qrMalen = () => {
+      qrMalen($("#qr-klein"), qrZiel(), 300);
       $("#qr-hinweis").textContent = inp.value.startsWith("file:")
         ? "Hinweis: Die Seite ist lokal geöffnet – Handys erreichen diese Adresse nicht. Nach der Veröffentlichung (z. B. GitHub Pages) funktioniert der Code. Die Adresse lässt sich unten anpassen."
         : "Scannen, Teamfarbe wählen, fertig. Keine Anmeldung, keine Daten verlassen das Handy.";
     };
     inp.addEventListener("change", () => { localStorage.setItem("mq-handy-url", inp.value); malen(); });
     malen();
+  }
+
+  /* ======================================================
+     Live-Verbindung (Ausbaustufe 3, optional)
+     ====================================================== */
+  function liveStarten() {
+    if (live.verb && (!S.setup.live || live.raum !== S.setup.raum)) { live.verb.stop(); live.verb = null; live.anzahl = 0; live.ok = false; live.status = ""; }
+    if (!S.setup.live || live.verb || !window.MQ_LIVE) return;
+    live.raum = S.setup.raum; live.zuletzt = "";
+    live.verb = MQ_LIVE.gastgeber(live.raum, {
+      status(text, ok) { live.status = text; live.ok = ok; liveAnzeige(); },
+      anzahl(n) { live.anzahl = n; liveAnzeige(); },
+      neu(c) { live.verb.senden(liveTeams(), c); live.verb.senden(liveStatus(), c); },
+      nachricht: liveNachricht
+    });
+  }
+  function liveAnzeige() {
+    renderLiveInfo();
+    if (S.phase === "spiel" && !$("#spiel").classList.contains("versteckt")) renderKopf();
+  }
+  function renderLiveInfo() {
+    const el = $("#live-status"); if (!el) return;
+    $("#live-code").textContent = S.setup.raum || "–";
+    el.innerHTML = S.setup.live ? `<span class="${live.ok ? "gruen" : "gelb"}">●</span> ${esc(live.status || "startet …")} · ${live.anzahl} ${live.anzahl === 1 ? "Handy" : "Handys"} verbunden` : "";
+  }
+  function liveTeams() {
+    const teams = S.phase === "spiel" && S.teams.length ? S.teams : S.setup.teams;
+    return { typ: "teams", teams: teams.map(t => ({ name: (t.name || "").trim() || "Team", farbe: t.farbe })) };
+  }
+  function liveStatus() {
+    const imSpiel = S.phase === "spiel" && S.ablauf && S.ablauf[S.pos];
+    const f = imSpiel ? aktFrage() : null;
+    const frageSchritt = imSpiel && ["frage", "timer", "karten", "klau", "aufgeloest", "erklaerung"].includes(S.schritt);
+    return {
+      typ: "status", stufe: aktStufe(), modus: S.setup.modus,
+      nr: frageSchritt ? handyNr(f) : null,
+      offen: !!(frageSchritt && modus() === "pub" && f.typ !== "experiment" && ["frage", "timer", "karten"].includes(S.schritt) && !S.q.aufgeloest)
+    };
+  }
+  // nach jeder Änderung: geänderten Stand an alle Handys schicken
+  function liveAbgleich() {
+    if (!live.verb || !S) return;
+    const a = JSON.stringify([liveTeams(), liveStatus()]);
+    if (a === live.zuletzt) return;
+    live.zuletzt = a;
+    live.verb.senden(liveTeams()); live.verb.senden(liveStatus());
+  }
+  function liveNachricht(c, d) {
+    if (!d || typeof d !== "object") return;
+    const antwort = (ok, text) => live.verb.senden({ typ: "quittung", ok, text, id: d.id }, c);
+    if (d.typ === "hallo") { live.verb.senden(liveTeams(), c); live.verb.senden(liveStatus(), c); return; }
+    if (d.typ !== "antwort") return;
+    const st = liveStatus(), t = +d.team;
+    if (!st.offen) return antwort(false, "Gerade werden keine Antworten angenommen");
+    if (!Number.isInteger(t) || t < 0 || t >= S.teams.length) return antwort(false, "Team unbekannt – bitte Team neu wählen");
+    if (st.nr != null && d.nr != null && +d.nr !== st.nr) return antwort(false, "Am Beamer läuft Frage Nr. " + st.nr);
+    const f = aktFrage(), w = String(d.wert == null ? "" : d.wert).toUpperCase();
+    let wert = null;
+    if (f.typ === "wahrschwindel") wert = w === "WAHR" ? 0 : w === "SCHWINDEL" ? 1 : null;
+    else if (f.typ === "schaetzen") { const z = parseFloat(w.replace(/\s/g, "").replace(",", ".")); wert = isNaN(z) ? null : z; }
+    else { const k = BUCHST.indexOf(w); wert = k >= 0 && k < f.optionen.length ? k : null; }
+    if (wert == null) return antwort(false, f.typ === "wahrschwindel" ? "Bitte WAHR oder SCHWINDEL wählen" : f.typ === "schaetzen" ? "Bitte eine Zahl schicken" : "Bitte A–" + BUCHST[f.optionen.length - 1] + " wählen");
+    S.q.antworten[t] = wert;
+    S.q.live = S.q.live || {}; S.q.live[t] = true;
+    FX.sound.tick();
+    renderLeiste(); speichern();
+    antwort(true, "Antwort ist angekommen");
   }
 
   /* ======================================================
@@ -235,7 +338,9 @@
 
     S.phase = "spiel";
     S.runden = runden; S.ablauf = ablauf; S.pos = 0; S.schritt = "rundenstart";
-    S.awards = {}; S.q = neuesQ(); S.startTeam = 0;
+    S.awards = {}; S.q = neuesQ(); S.startTeam = 0; S.spielStufe = st.stufe;
+    // „Alles oder nichts“ vor der letzten Runde (nur Pub-Quiz, ab zwei Runden)
+    S.aon = st.modus === "pub" && st.allesOderNichts && runden.length >= 2 ? { werte: {}, ergebnis: null } : null;
     S.teams = st.modus === "klasse" ? [] : st.teams.map(t => ({ name: t.name.trim() || "Team", farbe: t.farbe, manuell: 0, joker: { fifty: true, gauss: true, doppelt: true } }));
     speichern();
     zeigeSpiel();
@@ -257,7 +362,35 @@
     renderSetup();
   }
 
-  function neuesQ() { return { antworten: {}, versteckt: [], tipp: false, doppelt: {}, striche: [0, 0, 0, 0], falsch: [], klauTeam: null, aufgeloest: false, bewertet: false }; }
+  function neuesQ() { return { antworten: {}, live: {}, versteckt: [], tipp: false, doppelt: {}, striche: [0, 0, 0, 0], falsch: [], klauTeam: null, aufgeloest: false, bewertet: false }; }
+
+  /* ---------------- Alles oder nichts ---------------- */
+  function istLetzteRunde() { return S.ablauf[S.pos] && S.ablauf[S.pos].r === S.runden.length - 1; }
+  // Übergang in eine neue Runde: vor der letzten Runde ggf. erst Einsätze setzen
+  function neueRunde() {
+    S.pos++; S.q = neuesQ();
+    if (S.aon && istLetzteRunde()) {
+      S.schritt = "einsatz";
+      S.teams.forEach((t, i) => { S.aon.werte[i] = Math.min(Math.max(0, S.aon.werte[i] || 0), Math.max(0, punkte(i))); });
+      FX.sound.tusch();
+    } else S.schritt = "rundenstart";
+  }
+  // Auswertung am Ende der letzten Runde: mindestens die Hälfte richtig → Einsatz dazu, sonst weg
+  function aonAuswerten() {
+    if (!S.aon) return;
+    const r = S.runden.length - 1;
+    const idx = S.ablauf.map((e, i) => i).filter(i => S.ablauf[i].r === r && NACH_ID[S.ablauf[i].id].typ !== "experiment");
+    delete S.awards.einsatz;
+    const aw = {}, erg = {};
+    S.teams.forEach((t, ti) => {
+      const e = Math.max(0, S.aon.werte[ti] || 0);
+      const richtig = idx.filter(i => ((S.awards[i] || {})[ti] || 0) > 0).length;
+      const geschafft = idx.length > 0 && richtig * 2 >= idx.length;
+      aw[ti] = geschafft ? e : -e;
+      erg[ti] = { richtig, von: idx.length, e, geschafft };
+    });
+    S.awards.einsatz = aw; S.aon.ergebnis = erg;
+  }
 
   /* ======================================================
      Ablaufsteuerung
@@ -266,6 +399,7 @@
     stopTimer(); ui.timerRest = null;
     S.pos = Math.max(0, Math.min(pos, S.ablauf.length - 1));
     S.q = neuesQ();
+    if (S.awards) delete S.awards.einsatz;      // „Alles oder nichts“ wird am Ende neu ausgewertet
     S.schritt = schritt || "frage";
     if (S.schritt === "frage") frageAnkuendigen();
     render(); speichern();
@@ -280,6 +414,8 @@
   function weiter() {
     const f = aktFrage();
     switch (S.schritt) {
+      case "einsatz":
+        S.schritt = "rundenstart"; FX.sound.gong(); break;
       case "rundenstart":
         S.schritt = "frage"; S.q = neuesQ(); frageAnkuendigen(); break;
       case "frage":
@@ -294,12 +430,12 @@
       case "aufgeloest":
         S.schritt = "erklaerung"; break;
       case "erklaerung":
-        if (istLetzteInRunde()) { S.schritt = "rundenende"; rundenEndeEffekte(); }
+        if (istLetzteInRunde()) { if (istLetzteUeberhaupt()) aonAuswerten(); S.schritt = "rundenende"; rundenEndeEffekte(); }
         else return geheZu(S.pos + 1);
         break;
       case "rundenende":
         if (istLetzteUeberhaupt()) { S.schritt = "ende"; endeEffekte(); }
-        else { S.pos++; S.q = neuesQ(); S.schritt = "rundenstart"; }
+        else neueRunde();
         break;
       case "ende":
         return neuesSpiel();
@@ -313,9 +449,10 @@
   }
   function vor() {
     if (S.schritt === "ende") return;
+    if (S.schritt === "einsatz") { S.schritt = "rundenstart"; render(); speichern(); return; }
     if (S.schritt === "rundenstart") return geheZu(S.pos);
-    if (istLetzteUeberhaupt()) { stopTimer(); S.schritt = "ende"; endeEffekte(); render(); speichern(); return; }
-    if (istLetzteInRunde()) { stopTimer(); S.pos++; S.q = neuesQ(); S.schritt = "rundenstart"; render(); speichern(); return; }
+    if (istLetzteUeberhaupt()) { stopTimer(); aonAuswerten(); S.schritt = "ende"; endeEffekte(); render(); speichern(); return; }
+    if (istLetzteInRunde()) { stopTimer(); neueRunde(); render(); speichern(); return; }
     geheZu(S.pos + 1);
   }
 
@@ -466,7 +603,9 @@
     renderKopf();
     const b = $("#buehne");
     b.className = "";
-    if (S.schritt === "rundenstart") b.innerHTML = htmlRundenstart();
+    if (["einsatz", "rundenstart", "rundenende", "ende"].includes(S.schritt)) { stopTimer(); ui.timerRest = null; }
+    if (S.schritt === "einsatz") b.innerHTML = htmlEinsatz();
+    else if (S.schritt === "rundenstart") b.innerHTML = htmlRundenstart();
     else if (S.schritt === "rundenende") b.innerHTML = htmlRundenende();
     else if (S.schritt === "ende") b.innerHTML = htmlEnde();
     else { b.innerHTML = htmlFrage(); const f = aktFrage(); if (S.schritt === "erklaerung" && f.animation) FX.animation(f.animation, $("#anim-platz")); }
@@ -479,9 +618,13 @@
   function renderKopf() {
     const r = aktRunde(), kat = KATS[r.kategorie] || { name: r.kategorie, symbol: "" };
     $("#k-runde").textContent = "Runde " + (S.ablauf[S.pos].r + 1) + "/" + S.runden.length + " · " + kat.symbol + " " + kat.name;
-    $("#k-nummer").textContent = ["rundenstart", "rundenende", "ende"].includes(S.schritt) ? "" : "Frage " + (S.pos + 1) + " von " + S.ablauf.length;
+    const zwischen = ["einsatz", "rundenstart", "rundenende", "ende"].includes(S.schritt);
+    const hnr = zwischen ? null : handyNr(aktFrage());
+    $("#k-nummer").innerHTML = zwischen ? "" : "Frage " + (S.pos + 1) + " von " + S.ablauf.length +
+      (hnr ? ' <span class="handy-nr" title="Nummer zum Eintippen auf der Handy-Antwortkarte">📱 Nr. ' + hnr + "</span>" : "");
     let badges = "";
-    if (S.ablauf[S.pos].gauss && !["rundenstart", "rundenende", "ende"].includes(S.schritt)) badges += '<span class="pille gauss">👑 Gauß-Frage ×2</span> ';
+    if (S.setup.live) badges += `<span class="pille live ${live.ok ? "" : "aus"}" title="${esc(live.status)}">📶 ${live.anzahl}</span> `;
+    if (S.ablauf[S.pos].gauss && !zwischen) badges += '<span class="pille gauss">👑 Gauß-Frage ×2</span> ';
     Object.keys(S.q.doppelt).forEach(t => { badges += `<span class="pille doppelt">🃏 Doppelt: ${esc(S.teams[t].name)}</span> `; });
     $("#k-badges").innerHTML = badges;
     let dran = "";
@@ -499,14 +642,39 @@
       <p>${anz} ${anz === 1 ? "Frage" : "Fragen"}${hatTeams() && r.kategorie !== "experiment" ? " · irgendwo lauert eine 👑 Gauß-Frage" : ""}</p></div>`;
   }
 
+  function htmlEinsatz() {
+    return `<div class="zentriert einsatz"><div class="runden-symbol">🎲</div><h2>Alles oder nichts!</h2>
+      <p>Vor der letzten Runde darf jedes Team einen Teil seiner Punkte setzen.<br>
+      Wer in der letzten Runde <b>mindestens die Hälfte</b> der Fragen richtig hat, bekommt den Einsatz dazu – sonst ist er weg.</p>
+      <div class="einsatz-liste ${S.teams.length > 4 ? "zwei" : ""}">${S.teams.map((t, i) => {
+        const p = Math.max(0, punkte(i)), e = S.aon.werte[i] || 0;
+        return `<div class="einsatz-zeile" style="border-color:${t.farbe}">
+          <span class="tn">${esc(t.name)}</span><span class="hat">${punkte(i)} Pkt.</span>
+          <button class="klein-btn" data-einsatz="${i}" data-setze="0">0</button>
+          <button class="klein-btn" data-einsatz="${i}" data-d="-1" ${e <= 0 ? "disabled" : ""}>−</button>
+          <span class="wert">${e}</span>
+          <button class="klein-btn" data-einsatz="${i}" data-d="1" ${e >= p ? "disabled" : ""}>+</button>
+          <button class="klein-btn alles" data-einsatz="${i}" data-setze="${p}" ${p ? "" : "disabled"}>Alles!</button></div>`;
+      }).join("")}</div></div>`;
+  }
+  function htmlAonErgebnis() {
+    const erg = S.aon && S.aon.ergebnis; if (!erg) return "";
+    return '<div class="aon-ergebnis"><h3>🎲 Alles oder nichts</h3>' + S.teams.map((t, i) => {
+      const x = erg[i]; if (!x) return "";
+      const txt = x.e ? (x.geschafft ? "+" + x.e : "−" + x.e) : "±0";
+      return `<div class="${x.e ? (x.geschafft ? "gewonnen" : "verloren") : ""}"><i style="background:${t.farbe}"></i>${esc(t.name)}: ${x.richtig}/${x.von} richtig · Einsatz ${x.e} → <b>${txt}</b></div>`;
+    }).join("") + "</div>";
+  }
+
   function htmlRangliste() {
-    return '<div class="rangliste">' + rangfolge().map((x, n) =>
+    return '<div class="rangliste' + (S.teams.length > 4 ? ' zwei' : '') + '">' + rangfolge().map((x, n) =>
       `<div class="rang" style="background:${x.t.farbe};color:${kontrast(x.t.farbe)};animation-delay:${n * 0.12}s"><span class="platz">${n + 1}.</span><span>${esc(x.t.name)}</span><span class="pkt">${x.p}</span></div>`).join("") + "</div>";
   }
   function htmlRundenende() {
     const nr = S.ablauf[S.pos].r + 1;
     if (!hatTeams()) return `<div class="zentriert"><div class="runden-symbol">🏁</div><h2>Runde ${nr} geschafft!</h2><p>${istLetzteUeberhaupt() ? "Das war die letzte Runde." : "Weiter geht's mit der nächsten Runde."}</p></div>`;
-    return `<div class="zentriert"><h2>Zwischenstand nach Runde ${nr}</h2>${htmlRangliste()}</div>`;
+    const aon = istLetzteUeberhaupt() ? htmlAonErgebnis() : "";
+    return `<div class="zentriert"><h2>${istLetzteUeberhaupt() ? "Endstand nach Runde " + nr : "Zwischenstand nach Runde " + nr}</h2>${aon ? '<div class="end-zeile">' + aon + htmlRangliste() + '</div>' : htmlRangliste()}</div>`;
   }
   function htmlEnde() {
     if (!hatTeams()) return `<div class="zentriert"><div class="runden-symbol">🎓</div><h2>Ende des Kabinetts!</h2><p>Danke fürs Mitknobeln. Was war die verrückteste Tatsache?</p></div>`;
@@ -599,10 +767,13 @@
 
     if (modus() === "pub" && f.typ !== "experiment") {
       const aufg = S.q.aufgeloest, aw = S.awards[S.pos] || {};
+      const verdeckt = S.schritt === "frage" || S.schritt === "timer";   // Live-Antworten erst bei „Karten hoch!“ zeigen
       el.innerHTML = S.teams.map((t, i) => {
         const v = S.q.antworten[i];
         let knoepfe = "";
-        if (f.typ === "schaetzen") {
+        if (verdeckt && S.q.live && S.q.live[i] && v != null) {
+          knoepfe = '<span class="live-ok" title="Antwort per Handy eingegangen – sichtbar ab „Karten hoch!“">📶 ✓ abgegeben</span>';
+        } else if (f.typ === "schaetzen") {
           knoepfe = `<input type="text" inputmode="decimal" data-zahl="${i}" value="${v == null ? "" : String(v).replace(".", ",")}" placeholder="Zahl" ${aufg ? "disabled" : ""}>`;
         } else {
           const labels = f.typ === "wahrschwindel" ? ["W", "S"] : f.optionen.map((_, j) => BUCHST[j]);
@@ -629,6 +800,7 @@
   function renderSteuer() {
     const f = aktFrage();
     const labels = {
+      einsatz: "Einsätze stehen – letzte Runde ▶",
       rundenstart: "Los geht's ▶",
       frage: modus() === "pub" && f && f.typ !== "experiment" ? "Timer starten ⏱" : "Auflösen ✨",
       timer: "Karten hoch! ✋", karten: "Auflösen ✨", klau: "Auflösen ✨",
@@ -681,8 +853,11 @@
     malen(ov);
     ov.addEventListener("click", e => {
       const b = e.target.closest("[data-korr]"); if (!b) return;
-      S.teams[+b.dataset.korr].manuell += +b.dataset.d; speichern(); malen(ov);
-      if (["rundenende", "ende"].includes(S.schritt)) render();
+      const t = +b.dataset.korr;
+      S.teams[t].manuell += +b.dataset.d;
+      if (S.schritt === "einsatz" && S.aon) S.aon.werte[t] = Math.min(S.aon.werte[t] || 0, Math.max(0, punkte(t)));
+      speichern(); malen(ov);
+      if (["einsatz", "rundenende", "ende"].includes(S.schritt)) render();
     });
   }
 
@@ -744,8 +919,9 @@
   }
 
   function oeffneQr() {
-    const ov = overlay('<h2>📱 Antwortkarte öffnen</h2><div style="text-align:center"><div class="qr-gross"></div><p style="font-size:1.2rem;word-break:break-all">' + esc(handyUrl()) + "</p></div>");
-    qrMalen($(".qr-gross", ov), handyUrl(), 600);
+    const code = S.setup.live && S.setup.raum ? '<p style="font-size:1.6rem">📶 Live-Raumcode: <b style="color:var(--gold);letter-spacing:.15em">' + S.setup.raum + "</b></p>" : "";
+    const ov = overlay('<h2>📱 Antwortkarte öffnen</h2><div style="text-align:center"><div class="qr-gross"></div>' + code + '<p style="font-size:1.2rem;word-break:break-all">' + esc(handyUrl()) + "</p></div>");
+    qrMalen($(".qr-gross", ov), qrZiel(), 600);
   }
 
   function oeffneMenue() {
@@ -792,6 +968,13 @@
     });
 
     $("#buehne").addEventListener("click", e => {
+      const ein = e.target.closest("[data-einsatz]");
+      if (ein && S.schritt === "einsatz") {
+        const t = +ein.dataset.einsatz, max = Math.max(0, punkte(t));
+        const neu = ein.dataset.setze != null ? +ein.dataset.setze : (S.aon.werte[t] || 0) + (+ein.dataset.d);
+        S.aon.werte[t] = Math.min(max, Math.max(0, neu));
+        FX.sound.tick(); render(); speichern(); return;
+      }
       const b = e.target.closest("[data-opt]"); if (!b || S.q.aufgeloest) return;
       const i = +b.dataset.opt;
       if (S.q.versteckt.includes(i)) return;
@@ -805,6 +988,7 @@
       if (b.dataset.wahl != null) {
         const t = +b.dataset.team, w = +b.dataset.wahl;
         S.q.antworten[t] = S.q.antworten[t] === w ? null : w;
+        if (S.q.live) delete S.q.live[t];
         FX.sound.tick(); renderLeiste(); speichern();
       } else if (b.dataset.urteil != null) rundenUrteil(b.dataset.urteil === "1");
       else if (b.hasAttribute("data-striche-weg")) { S.q.striche = [0, 0, 0, 0]; render(); speichern(); }
@@ -813,6 +997,7 @@
       const i = e.target.dataset.zahl; if (i == null) return;
       const v = e.target.value.replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
       S.q.antworten[+i] = v === "" || isNaN(v) ? null : parseFloat(v);
+      if (S.q.live) delete S.q.live[+i];
       speichern();
     });
 
@@ -853,7 +1038,7 @@
     img.onload = () => { ui.maskottchenBild = true; };
     img.src = "bilder/maskottchen.png";
 
-    bindeSetup(); bindeSpiel(); initQr(); renderSetup();
+    bindeSetup(); bindeSpiel(); initQr(); renderSetup(); liveStarten();
     if (S.phase === "spiel") zeigeSpiel();   // nach versehentlichem Neuladen direkt weiter
   }
 

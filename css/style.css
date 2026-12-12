@@ -348,3 +348,46 @@ h1, h2, h3, .zier { font-family: var(--schrift-zier); font-weight: 700; }
   .start-raster { grid-template-columns: 1fr; }
   .optionen { grid-template-columns: 1fr; }
 }
+
+/* ---------- Ausbaustufe 2: Handy-Nummer ---------- */
+.handy-nr { margin-left: .6rem; padding: .05rem .6rem; border-radius: .5rem; background: var(--tafel-3); color: var(--gold); font-weight: 800; white-space: nowrap; }
+
+/* ---------- Ausbaustufe 3: Live-Verbindung ---------- */
+.live-box { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid rgba(244,241,232,.15); text-align: left; }
+.live-schalter { display: flex; align-items: center; gap: .5rem; font-size: 1.2rem; font-weight: 700; cursor: pointer; }
+.live-schalter input { width: 1.3rem; height: 1.3rem; accent-color: var(--gold); }
+.live-schalter small { font-weight: 400; color: var(--kreide-2); }
+.qr-box .live-code { font-size: 1.3rem; color: var(--kreide); margin: .5rem 0 .2rem; }
+.live-code b { color: var(--gold); letter-spacing: .15em; font-size: 1.6rem; }
+.qr-box .live-text { font-size: .85rem; line-height: 1.35; }
+#live-status .gruen { color: #3ecf8e; } #live-status .gelb { color: var(--gold); }
+.pille.live { background: #3ecf8e; color: #111; }
+.pille.live.aus { background: var(--tafel-3); color: var(--kreide-2); }
+.live-ok { display: inline-flex; align-items: center; height: 3rem; padding: 0 .8rem; border-radius: .6rem; background: var(--tafel-3); font-weight: 800; font-size: 1.15rem; color: #3ecf8e; }
+
+/* ---------- Alles oder nichts ---------- */
+.einsatz .runden-symbol { font-size: 5rem; margin: 0; }
+.einsatz h2 { margin: .2rem 0; }
+.einsatz p { max-width: 64rem; text-align: center; font-size: 1.4rem; margin: .2rem 0; }
+.einsatz-liste.zwei { grid-template-columns: 1fr 1fr; column-gap: 1.2rem; }
+.einsatz-liste.zwei .einsatz-zeile { grid-template-columns: minmax(0, 1fr) 5.5rem auto auto 3.5rem auto auto; font-size: 1.3rem; }
+.einsatz-liste { display: grid; gap: .5rem; margin-top: .6rem; }
+.einsatz-zeile { display: grid; grid-template-columns: 18rem 7rem auto auto 4.5rem auto auto; align-items: center; gap: .6rem; background: var(--tafel-2); border-left: .8rem solid; border-radius: .9rem; padding: .3rem 1rem; font-size: 1.4rem; }
+.einsatz-zeile .tn { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.einsatz-zeile .hat { color: var(--kreide-2); }
+.einsatz-zeile .wert { font-size: 2.2rem; font-weight: 900; text-align: center; color: var(--gold); }
+.einsatz-zeile .klein-btn { min-width: 2.8rem; height: 2.8rem; font-size: 1.3rem; }
+.einsatz-zeile .klein-btn.alles { padding: 0 .9rem; background: var(--rot); color: #fff; }
+.einsatz-zeile .klein-btn:disabled { opacity: .35; }
+.aon-ergebnis { background: var(--tafel-2); border-radius: var(--radius); padding: .8rem 1.4rem; margin: .6rem 0 .4rem; font-size: 1.35rem; width: min(60rem, 90%); }
+.aon-ergebnis h3 { margin: 0 0 .4rem; color: var(--gold); }
+.aon-ergebnis div { display: flex; align-items: center; gap: .6rem; padding: .15rem 0; }
+.aon-ergebnis i { width: 1.1rem; height: 1.1rem; border-radius: 50%; flex: none; }
+.aon-ergebnis .gewonnen b { color: #3ecf8e; } .aon-ergebnis .verloren b { color: var(--rot); }
+.rangliste.zwei { grid-template-columns: 1fr 1fr; width: min(90rem, 95%); }
+.rangliste.zwei .rang { font-size: 1.6rem; padding: .5rem 1.2rem; }
+.end-zeile { display: flex; gap: 2rem; align-items: flex-start; width: min(110rem, 96%); }
+.end-zeile .aon-ergebnis { width: 36rem; flex: none; margin: 1rem 0 0; }
+.end-zeile .rangliste { flex: 1; width: auto; }
+.end-zeile .rangliste.zwei { grid-template-columns: 1fr; }
+.end-zeile .rangliste.zwei .rang { padding: .3rem 1rem; }
