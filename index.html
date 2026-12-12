@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Das Mathe-Kuriositätenkabinett</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍩</text></svg>">
+</head>
+<body>
+
+<div id="warnleiste" class="versteckt"></div>
+
+<!-- ================= Startbildschirm ================= -->
+<section id="start">
+  <div class="titel">
+    <span class="donut-tasse" title="Für Topologen dasselbe"><span>🍩</span><span>☕</span></span>
+    <h1>Das Mathe-Kuriositätenkabinett</h1>
+    <div class="schnoerkel">~ ∞ ~ π ~ ∞ ~</div>
+    <p>Kuriose, widersinnige und lustige Fakten aus der Mathematik</p>
+  </div>
+
+  <div id="fortsetzen" class="fortsetzen versteckt">
+    <span>💾 Es gibt ein laufendes Spiel.</span>
+    <button class="btn" id="btn-fortsetzen">Weiterspielen</button>
+    <button class="btn" id="btn-verwerfen">Verwerfen</button>
+  </div>
+
+  <div class="start-raster">
+    <div>
+      <div class="abschnitt">
+        <h2>1. Stufe wählen</h2>
+        <div class="kacheln" id="stufen-kacheln"></div>
+      </div>
+
+      <div class="abschnitt">
+        <h2>2. Spielart wählen</h2>
+        <div class="kacheln" id="modus-kacheln"></div>
+      </div>
+
+      <div class="abschnitt">
+        <h2>3. Runden wählen <small>Kategorien an/aus</small></h2>
+        <div class="kat-liste" id="kat-liste"></div>
+        <div class="optionen-zeile">
+          <label>Fragen pro Runde
+            <span class="stepper" data-feld="proRunde" data-min="1" data-max="15" data-schritt="1"><button>−</button><output></output><button>+</button></span>
+          </label>
+          <label>Reihenfolge
+            <span class="umschalter" id="reihenfolge"><button data-wert="fest">fest</button><button data-wert="gemischt">gemischt</button></span>
+          </label>
+          <label id="timer-einstellung">Countdown (s)
+            <span class="stepper" data-feld="timerSek" data-min="10" data-max="300" data-schritt="10"><button>−</button><output></output><button>+</button></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="abschnitt" id="team-abschnitt">
+        <h2>4. Teams anlegen <small>2–8 Teams</small></h2>
+        <div class="team-liste" id="team-liste"></div>
+        <div class="team-aktionen">
+          <button class="btn" id="btn-team-plus">＋ Team</button>
+          <button class="btn" id="btn-zufallsnamen">🎲 Zufallsnamen</button>
+          <a class="btn" href="zettel.html" target="_blank" style="text-decoration:none">🖨️ Antwortzettel drucken</a>
+        </div>
+      </div>
+
+      <button class="btn-gross" id="btn-start">Vorhang auf! ▶</button>
+    </div>
+
+    <aside class="qr-box">
+      <h3>📱 Antwortkarte fürs Handy</h3>
+      <div class="qr-code" id="qr-klein"></div>
+      <p id="qr-hinweis"></p>
+      <input id="qr-url" aria-label="Adresse der Antwortkarte">
+      <p><a href="handy.html" target="_blank">Antwortkarte hier öffnen</a></p>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= Spielansicht ================= -->
+<section id="spiel" class="versteckt">
+  <header class="kopf">
+    <span class="k-runde" id="k-runde"></span>
+    <span class="k-nummer" id="k-nummer"></span>
+    <span id="k-badges"></span>
+    <span class="spacer"></span>
+    <span id="k-dran"></span>
+    <span class="timer" id="k-timer"></span>
+  </header>
+  <main id="buehne"></main>
+  <div id="publeiste"></div>
+  <nav class="steuer" id="steuer">
+    <button data-aktion="zurueck"><span class="ico">⏮</span>Zurück<kbd>←</kbd></button>
+    <button data-aktion="weiter" class="haupt" id="btn-weiter">Weiter<kbd>Leertaste</kbd></button>
+    <button data-aktion="vor"><span class="ico">⏭</span>Überspringen<kbd>→</kbd></button>
+    <button data-aktion="timer"><span class="ico">⏱</span>Timer<kbd>T</kbd></button>
+    <button data-aktion="joker" id="btn-joker"><span class="ico">🃏</span>Joker<kbd>J</kbd></button>
+    <button data-aktion="punkte" id="btn-punkte"><span class="ico">🏆</span>Punkte<kbd>P</kbd></button>
+    <button data-aktion="lehrer"><span class="ico">🎓</span>Lehrer<kbd>L</kbd></button>
+    <button data-aktion="menue"><span class="ico">☰</span>Menü</button>
+    <button data-aktion="ton" id="btn-ton"><span class="ico">🔊</span>Ton<kbd>M</kbd></button>
+    <button data-aktion="vollbild"><span class="ico">⛶</span>Vollbild<kbd>F</kbd></button>
+  </nav>
+</section>
+
+<div id="lehrerpanel" class="versteckt"></div>
+
+<!-- Daten: neue Stufen hier einbinden -->
+<script src="daten/stufen.js"></script>
+<script src="daten/mittelstufe.js"></script>
+<script src="daten/oberstufe.js"></script>
+
+<!-- QR-Code-Bibliothek (CDN). Ohne Internet erscheint nur der Link. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<script src="js/effekte.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

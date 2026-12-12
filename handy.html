@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#16211c">
+<title>Antwortkarte · Mathe-Kuriositätenkabinett</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✋</text></svg>">
+<style>
+  :root { --tafel:#16211c; --tafel-2:#1e2d26; --tafel-3:#2a3d34; --kreide:#f4f1e8; --gold:#f2c14e;
+          --a:#E69F00; --b:#56B4E9; --c:#009E73; --d:#F0E442; --w:#3ecf8e; --s:#e8443a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--tafel); color: var(--kreide);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; overscroll-behavior: none; user-select: none; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  .versteckt { display: none !important; }
+  .seite { height: 100dvh; display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); gap: 12px; }
+
+  /* Einrichtung */
+  #einrichtung h1 { font-family: "Segoe Print", "Chalkboard SE", "Comic Sans MS", cursive; color: var(--gold); font-size: 1.6rem; margin: .4rem 0; text-align: center; }
+  #einrichtung p { margin: 0; opacity: .8; text-align: center; }
+  .farben { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .farben button { aspect-ratio: 1; border-radius: 18px; border: 4px solid transparent; }
+  .farben button.aktiv { border-color: var(--kreide); transform: scale(1.06); }
+  #teamname { width: 100%; font-size: 1.4rem; padding: .7rem 1rem; border-radius: 12px; border: 2px solid rgba(255,255,255,.25); background: var(--tafel-3); color: var(--kreide); }
+  .los { background: var(--gold); color: #1b1b1b; font-weight: 800; font-size: 1.5rem; padding: 1rem; border-radius: 16px; margin-top: auto; }
+
+  /* Auswahl */
+  .kopfzeile { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+  .kopfzeile .punkt { width: 18px; height: 18px; border-radius: 50%; }
+  .kopfzeile .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kopfzeile button { background: var(--tafel-3); padding: .35rem .7rem; border-radius: 10px; font-size: .9rem; }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--tafel-2); border-radius: 14px; padding: 4px; }
+  .tabs button { background: none; padding: .7rem 0; border-radius: 10px; font-weight: 700; }
+  .tabs button.aktiv { background: var(--gold); color: #1b1b1b; }
+  .feld { flex: 1; display: grid; gap: 12px; min-height: 0; }
+  .feld.abcd { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+  .feld.ws { grid-template-rows: 1fr 1fr; }
+  .feld > button { border-radius: 22px; font-size: min(22vw, 16vh); font-weight: 900; color: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; box-shadow: 0 6px 0 rgba(0,0,0,.35); }
+  .feld > button small { font-size: .25em; opacity: .7; margin-top: .1em; }
+  .feld > button:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+  .A { background: var(--a); } .B { background: var(--b); } .C { background: var(--c); color: #fff !important; } .D { background: var(--d); }
+  .W { background: var(--w); } .S { background: var(--s); color: #fff !important; }
+  .ws > button { font-size: min(15vw, 11vh); }
+
+  .zahlfeld { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+  .anzeige { background: var(--tafel-2); border-radius: 14px; font-size: 2.6rem; font-weight: 800; text-align: right; padding: .3rem 1rem; min-height: 3.6rem; font-variant-numeric: tabular-nums; overflow: hidden; }
+  .tasten { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tasten button { background: var(--tafel-3); border-radius: 14px; font-size: 1.9rem; font-weight: 700; }
+  .tasten button.ok { background: var(--gold); color: #1b1b1b; grid-column: span 3; font-size: 1.5rem; }
+
+  /* Vollbildkarte */
+  #karte { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; }
+  #karte .kname { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 0; right: 0; text-align: center; font-size: 1.3rem; font-weight: 800; opacity: .85; }
+  #karte .gross { font-size: min(70vh, 115vw); font-weight: 900; line-height: .9; letter-spacing: -.03em; }
+  #karte .gross.wort { font-size: min(12.5vw, 22vh); letter-spacing: 0; }
+  #karte .gross.zahl { font-size: min(30vw, 40vh); }
+  #karte .hinweis { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); font-size: .95rem; opacity: .7; }
+  #karte .symbol { position: absolute; bottom: 7vh; left: 0; right: 0; text-align: center; font-size: 7vh; opacity: .4; }
+  @media (orientation: landscape) { #karte .gross { font-size: min(78vh, 60vw); } }
+</style>
+</head>
+<body>
+
+<!-- Einrichtung: Teamfarbe und Name -->
+<section id="einrichtung" class="seite versteckt">
+  <h1>✋ Antwortkarte</h1>
+  <p>Wählt eure Teamfarbe und euren Teamnamen.</p>
+  <div class="farben" id="farben"></div>
+  <input id="teamname" maxlength="28" placeholder="Teamname" autocomplete="off">
+  <p style="font-size:.85rem">Keine Anmeldung · nichts verlässt dieses Handy</p>
+  <button class="los" id="btn-los">Fertig ✔</button>
+</section>
+
+<!-- Auswahl -->
+<section id="auswahl" class="seite versteckt">
+  <div class="kopfzeile"><span class="punkt" id="k-punkt"></span><span class="name" id="k-name"></span><button id="btn-team">Team ändern</button></div>
+  <div class="tabs" id="tabs">
+    <button data-tab="abcd" class="aktiv">A B C D</button>
+    <button data-tab="ws">Wahr/Schwindel</button>
+    <button data-tab="zahl">Zahl</button>
+  </div>
+  <div class="feld abcd" data-feld="abcd">
+    <button class="A" data-zeige="A">A<small>▲</small></button>
+    <button class="B" data-zeige="B">B<small>●</small></button>
+    <button class="C" data-zeige="C">C<small>■</small></button>
+    <button class="D" data-zeige="D">D<small>◆</small></button>
+  </div>
+  <div class="feld ws versteckt" data-feld="ws">
+    <button class="W" data-zeige="WAHR">WAHR</button>
+    <button class="S" data-zeige="SCHWINDEL">SCHWINDEL</button>
+  </div>
+  <div class="zahlfeld versteckt" data-feld="zahl">
+    <div class="anzeige" id="anzeige"></div>
+    <div class="tasten" id="tasten"></div>
+  </div>
+</section>
+
+<!-- Vollbild -->
+<section id="karte" class="versteckt">
+  <div class="kname" id="karte-name"></div>
+  <div class="gross" id="karte-text"></div>
+  <div class="symbol" id="karte-symbol"></div>
+  <div class="hinweis">Antippen für zurück</div>
+</section>
+
+<script src="js/handy.js"></script>
+</body>
+</html>
