@@ -26,9 +26,6 @@
   .farben button { aspect-ratio: 1.4; border-radius: 16px; border: 4px solid transparent; }
   .farben button.aktiv { border-color: var(--kreide); transform: scale(1.06); }
   .eingabe { width: 100%; font-size: 1.3rem; padding: .6rem 1rem; border-radius: 12px; border: 2px solid rgba(255,255,255,.25); background: var(--tafel-3); color: var(--kreide); }
-  .wahl { display: flex; gap: 8px; flex-wrap: wrap; }
-  .wahl button { flex: 1; background: var(--tafel-3); padding: .6rem .8rem; border-radius: 12px; font-weight: 700; border: 3px solid transparent; }
-  .wahl button.aktiv { border-color: var(--gold); }
   .los { background: var(--gold); color: #1b1b1b; font-weight: 800; font-size: 1.5rem; padding: .9rem; border-radius: 16px; margin-top: .6rem; flex: none; }
   .live-wahl { background: var(--tafel-2); border-radius: 16px; padding: 12px; display: grid; gap: 8px; }
   .live-wahl .lstatus { font-size: .95rem; text-align: center; }
@@ -42,14 +39,6 @@
   .kopfzeile button { background: var(--tafel-3); padding: .35rem .7rem; border-radius: 10px; font-size: .9rem; }
   .livezeile { font-size: .9rem; background: var(--tafel-2); border-radius: 10px; padding: .35rem .7rem; text-align: center; flex: none; }
   .livezeile.ok { color: var(--w); } .livezeile.fehler, .livezeile.warte { color: var(--gold); }
-  .fragezeile { display: flex; align-items: center; gap: 8px; flex: none; }
-  .fragezeile button { background: var(--tafel-3); border-radius: 10px; min-width: 2.6rem; height: 2.6rem; font-size: 1.1rem; font-weight: 800; }
-  .fragezeile label { flex: 1; display: flex; align-items: center; gap: 8px; font-weight: 700; white-space: nowrap; }
-  .fragezeile input { width: 100%; min-width: 0; font-size: 1.3rem; font-weight: 800; padding: .3rem .6rem; border-radius: 10px; border: 2px solid rgba(255,255,255,.25); background: var(--tafel-3); color: var(--kreide); }
-  .frage-box { background: var(--tafel-2); border-radius: 14px; padding: .6rem .9rem; max-height: 34dvh; overflow-y: auto; font-size: 1.05rem; line-height: 1.35; flex: none; }
-  .frage-box .fk { font-size: .8rem; color: var(--kreide-2); margin-bottom: .2rem; }
-  .frage-box ol { margin: .4rem 0 0; padding-left: 1.4rem; font-size: .95rem; }
-  .frage-box .einheit { margin-top: .3rem; color: var(--gold); font-weight: 700; }
   .tabs { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--tafel-2); border-radius: 14px; padding: 4px; flex: none; }
   .tabs button { background: none; padding: .6rem 0; border-radius: 10px; font-weight: 700; }
   .tabs button.aktiv { background: var(--gold); color: #1b1b1b; }
@@ -59,9 +48,6 @@
   .feld > button { border-radius: 22px; font-size: min(22vw, 16vh); font-weight: 900; color: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; box-shadow: 0 6px 0 rgba(0,0,0,.35); min-height: 0; overflow: hidden; }
   .feld > button small { font-size: .25em; opacity: .7; margin-top: .1em; }
   .feld > button:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
-  .feld > button.aus { visibility: hidden; }
-  .feld.mit-text > button { font-size: min(12vw, 7vh); padding: .3rem .4rem; }
-  .feld.mit-text > button .otext { font-size: clamp(.8rem, 3.8vw, 1.1rem); font-weight: 700; line-height: 1.2; margin-top: .25rem; max-height: 5.2em; overflow: hidden; }
   .A { background: var(--a); } .B { background: var(--b); } .C { background: var(--c); color: #fff !important; } .D { background: var(--d); }
   .W { background: var(--w); } .S { background: var(--s); color: #fff !important; }
   .ws > button { font-size: min(15vw, 11vh); }
@@ -87,7 +73,7 @@
 </head>
 <body>
 
-<!-- Einrichtung: Team, Stufe, Live-Code -->
+<!-- Einrichtung: Team und ggf. Live-Code -->
 <section id="einrichtung" class="seite versteckt">
   <h1>✋ Antwortkarte</h1>
 
@@ -100,11 +86,6 @@
   <div class="farben" id="farben"></div>
   <input id="teamname" class="eingabe" maxlength="28" placeholder="Teamname" autocomplete="off">
 
-  <div id="stufen-block">
-    <h2>Stufe <small>(für die Fragetexte)</small></h2>
-    <div class="wahl" id="stufen"></div>
-  </div>
-
   <h2>Live-Code <small>(nur falls am Beamer angezeigt)</small></h2>
   <input id="raumcode" class="eingabe" maxlength="8" placeholder="z. B. K7QX2" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.15em">
 
@@ -116,19 +97,17 @@
 <section id="auswahl" class="seite versteckt">
   <div class="kopfzeile"><span class="punkt" id="k-punkt"></span><span class="name" id="k-name"></span><button id="btn-team">Team ändern</button></div>
   <div class="livezeile versteckt" id="livezeile"></div>
-  <div class="fragezeile versteckt" id="fragezeile">
-    <button id="nr-minus" aria-label="vorige Frage">◀</button>
-    <label>Frage Nr. <input id="nr" type="number" inputmode="numeric" min="1" placeholder="–"></label>
-    <button id="nr-plus" aria-label="nächste Frage">▶</button>
-    <button id="nr-weg" aria-label="Frage ausblenden">✕</button>
-  </div>
-  <div class="frage-box versteckt" id="frage-box"></div>
   <div class="tabs" id="tabs">
     <button data-tab="abcd" class="aktiv">A B C D</button>
     <button data-tab="ws">Wahr/Schwindel</button>
     <button data-tab="zahl">Zahl</button>
   </div>
-  <div class="feld abcd" data-feld="abcd" id="feld-abcd"></div>
+  <div class="feld abcd" data-feld="abcd">
+    <button class="A" data-zeige="A">A<small>▲</small></button>
+    <button class="B" data-zeige="B">B<small>●</small></button>
+    <button class="C" data-zeige="C">C<small>■</small></button>
+    <button class="D" data-zeige="D">D<small>◆</small></button>
+  </div>
   <div class="feld ws versteckt" data-feld="ws">
     <button class="W" data-zeige="WAHR">WAHR</button>
     <button class="S" data-zeige="SCHWINDEL">SCHWINDEL</button>
@@ -148,10 +127,6 @@
   <div class="hinweis">Antippen für zurück</div>
 </section>
 
-<!-- Stufen-/Kategorienamen und Fragen OHNE Lösungen (Ausbaustufe 2) -->
-<script src="daten/stufen.js"></script>
-<script src="daten/mittelstufe-ohne-loesung.js"></script>
-<script src="daten/oberstufe-ohne-loesung.js"></script>
 <script src="js/live.js"></script>
 <script src="js/handy.js"></script>
 </body>

@@ -1,9 +1,7 @@
 /* ==========================================================
    Antwortkarte fürs Handy
    - Grundfunktion: digitale Antworttafel, ohne jede Verbindung
-   - Ausbaustufe 2: Fragenummer eingeben → Frage und Antworttexte
-     (aus daten/*-ohne-loesung.js, also ohne Lösungen)
-   - Ausbaustufe 3 (optional): mit Live-Code wird die Antwort
+   - Optional: mit Live-Code wird die Antwort
      zusätzlich an den Beamer geschickt
    Gespeichert wird nur im localStorage dieses Handys.
    ========================================================== */
@@ -14,11 +12,7 @@
   const SP_TEAM = "mq-handy-team", SP_EINST = "mq-handy-einst";
   const FARBEN = ["#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7", "#BBBBBB"];
   const ANTWORTFARBE = { A: "#E69F00", B: "#56B4E9", C: "#009E73", D: "#F0E442", WAHR: "#3ecf8e", SCHWINDEL: "#e8443a" };
-  const BUCHST = ["A", "B", "C", "D"];
   const SYMBOL = { A: "▲", B: "●", C: "■", D: "◆" };
-  const HANDY = window.QUIZ_HANDY || {};
-  const STUFEN = (window.QUIZ_STUFEN || []).filter(s => Array.isArray(HANDY[s.id]) && HANDY[s.id].length);
-  const KATS = window.QUIZ_KATEGORIEN || {};
 
   function lies(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function schreib(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* egal */ } }
@@ -30,16 +24,14 @@
 
   /* ---------- Zustand ---------- */
   let team = lies(SP_TEAM);                         // { farbe, name, idx (Live-Teamnummer), raum }
-  const einst = lies(SP_EINST) || { stufe: null, raum: "" };
+  const einst = lies(SP_EINST) || { raum: "" };
   const param = new URLSearchParams(location.search);
-  if (param.get("stufe") && HANDY[param.get("stufe")]) einst.stufe = param.get("stufe");
   if (param.has("raum")) einst.raum = MQ_LIVE.normCode(param.get("raum"));
-  if (!STUFEN.some(s => s.id === einst.stufe)) einst.stufe = STUFEN[0] ? STUFEN[0].id : null;
   schreib(SP_EINST, einst);
   if (team && team.raum !== einst.raum) team.idx = null;   // Teamnummer gilt nur im selben Live-Raum
 
   let gewaehlt = team ? team.farbe : FARBEN[0];
-  let zahl = "", nr = null;
+  let zahl = "", nr = null;                       // nr: laufende Fragenummer vom Beamer (nur mit Live-Code)
   let liveVerb = null, liveZustand = { text: "", art: "warte" }, hostTeams = null, hostStatus = null, letzteLiveNr = undefined;
   let sendeId = 0, offeneSendung = null;
 
@@ -52,8 +44,6 @@
     $("#farben").innerHTML = FARBEN.map(f => `<button data-farbe="${f}" style="background:${f}" class="${f === gewaehlt ? "aktiv" : ""}" aria-label="Farbe"></button>`).join("");
     $("#teamname").value = team ? team.name : "";
     $("#raumcode").value = einst.raum || "";
-    $("#stufen-block").classList.toggle("versteckt", STUFEN.length < 2);
-    $("#stufen").innerHTML = STUFEN.map(s => `<button data-stufe="${esc(s.id)}" class="${s.id === einst.stufe ? "aktiv" : ""}">${esc(s.symbol || "")} ${esc(s.name)}</button>`).join("");
     renderLiveWahl();
     zeige("einrichtung");
   }
@@ -71,11 +61,6 @@
   $("#farben").addEventListener("click", e => {
     const f = e.target.dataset.farbe; if (!f) return;
     gewaehlt = f; $$("#farben button").forEach(b => b.classList.toggle("aktiv", b.dataset.farbe === f));
-  });
-  $("#stufen").addEventListener("click", e => {
-    const b = e.target.closest("[data-stufe]"); if (!b) return;
-    einst.stufe = b.dataset.stufe; schreib(SP_EINST, einst);
-    $$("#stufen button").forEach(x => x.classList.toggle("aktiv", x === b));
   });
   $("#live-teams").addEventListener("click", e => {
     const b = e.target.closest("[data-liveteam]"); if (!b) return;
@@ -99,9 +84,7 @@
   function auswahl() {
     $("#k-punkt").style.background = team.farbe;
     $("#k-name").textContent = team.name;
-    $("#fragezeile").classList.toggle("versteckt", !einst.stufe);
     renderLivezeile();
-    renderFrage();
     zeige("auswahl");
   }
   $("#btn-team").addEventListener("click", einrichtung);
@@ -111,46 +94,8 @@
   }
   $("#tabs").addEventListener("click", e => { const t = e.target.dataset.tab; if (t) waehleTab(t); });
   document.addEventListener("click", e => {
-    const b = e.target.closest("[data-zeige]"); if (b && !b.classList.contains("aus")) karte(b.dataset.zeige);
+    const b = e.target.closest("[data-zeige]"); if (b) karte(b.dataset.zeige);
   });
-
-  /* ---------- Ausbaustufe 2: Frage per Nummer ---------- */
-  function fragen() { return (einst.stufe && HANDY[einst.stufe]) || []; }
-  function setzeNr(n) {
-    const liste = fragen();
-    nr = n == null || isNaN(n) || !liste.length ? null : Math.min(liste.length, Math.max(1, Math.round(n)));
-    zahl = ""; $("#anzeige").textContent = "";
-    renderFrage();
-  }
-  function renderFrage() {
-    const f = nr ? fragen()[nr - 1] : null;
-    $("#nr").value = nr || "";
-    $("#nr").max = fragen().length || "";
-    const box = $("#frage-box");
-    box.classList.toggle("versteckt", !f);
-    const abcd = $("#feld-abcd");
-    const opts = f && Array.isArray(f.optionen) ? f.optionen : null;
-    abcd.classList.toggle("mit-text", !!opts);
-    abcd.innerHTML = BUCHST.map((b, i) => {
-      const aus = opts && i >= opts.length;
-      return `<button class="${b}${aus ? " aus" : ""}" data-zeige="${b}">${b}${opts && !aus ? `<span class="otext">${opts[i]}</span>` : `<small>${SYMBOL[b]}</small>`}</button>`;
-    }).join("");
-    if (!f) return;
-    const kat = KATS[f.kategorie];
-    box.innerHTML = `<div class="fk">Frage Nr. ${f.nr}${kat ? " · " + esc(kat.symbol + " " + kat.name) : ""}</div><div>${f.frage}</div>` +
-      (Array.isArray(f.zeilen) ? "<ol>" + f.zeilen.map(z => `<li>${z}</li>`).join("") + "</ol>" : "") +
-      (f.typ === "schaetzen" ? `<div class="einheit">Schätzt eine Zahl${f.einheit ? " (in " + esc(f.einheit) + ")" : ""} → Tab „Zahl“</div>` : "") +
-      (f.typ === "experiment" ? '<div class="einheit">Live-Experiment – macht mit!</div>' : "");
-    box.scrollTop = 0;
-    if (f.typ === "wahrschwindel") waehleTab("ws");
-    else if (f.typ === "schaetzen") waehleTab("zahl");
-    else if (opts) waehleTab("abcd");
-  }
-  $("#nr").addEventListener("change", e => setzeNr(e.target.value === "" ? null : +e.target.value));
-  $("#nr").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
-  $("#nr-minus").addEventListener("click", () => setzeNr(nr ? nr - 1 : 1));
-  $("#nr-plus").addEventListener("click", () => setzeNr(nr ? nr + 1 : 1));
-  $("#nr-weg").addEventListener("click", () => setzeNr(null));
 
   /* ---------- Ziffernblock ---------- */
   const TASTEN = ["7", "8", "9", "4", "5", "6", "1", "2", "3", ",", "0", "⌫"];
@@ -189,7 +134,7 @@
   }
   $("#karte").addEventListener("click", () => auswahl());
 
-  /* ---------- Ausbaustufe 3: Live-Verbindung ---------- */
+  /* ---------- Live-Verbindung (optional) – überträgt nur Antworten, keine Fragen ---------- */
   function liveStarten() {
     if (liveVerb) { liveVerb.stop(); liveVerb = null; }
     hostTeams = null; hostStatus = null; letzteLiveNr = undefined;
@@ -214,11 +159,10 @@
       renderLivezeile();
     } else if (d.typ === "status") {
       hostStatus = d;
-      if (d.stufe && HANDY[d.stufe] && d.stufe !== einst.stufe) { einst.stufe = d.stufe; schreib(SP_EINST, einst); }
       if (d.nr !== letzteLiveNr) {
         const neueFrage = letzteLiveNr !== undefined;
         letzteLiveNr = d.nr;
-        if (d.nr != null) setzeNr(d.nr);
+        nr = d.nr; zahl = ""; $("#anzeige").textContent = "";
         if (neueFrage && sichtbar("karte")) auswahl();
       }
       renderLivezeile();

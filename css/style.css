@@ -269,9 +269,11 @@ h1, h2, h3, .zier { font-family: var(--schrift-zier); font-weight: 700; }
 .rang .pkt { font-size: 2.6rem; font-family: var(--schrift-zier); }
 
 .podest { display: flex; align-items: flex-end; gap: 1.5rem; margin-top: 2rem; }
-.podest > div { width: 14rem; border-radius: 1rem 1rem 0 0; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; padding-top: 1rem; color: #111; font-weight: 800; font-size: 1.6rem; animation: hochwachsen 1s cubic-bezier(.2,1.2,.4,1) both; transform-origin: bottom; }
+.podest > div { width: 18rem; padding-left: .8rem; padding-right: .8rem; padding-bottom: .8rem; box-sizing: border-box; text-align: center; border-radius: 1rem 1rem 0 0; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; padding-top: 1rem; color: #111; font-weight: 800; font-size: 1.6rem; animation: hochwachsen 1s cubic-bezier(.2,1.2,.4,1) both; transform-origin: bottom; }
 .podest .pp { font-size: 3rem; font-family: var(--schrift-zier); }
 .podest .krone { font-size: 4rem; margin-top: -4.5rem; }
+.podest .pn { font-size: 1.5rem; line-height: 1.15; max-width: 100%; overflow-wrap: anywhere; hyphens: auto; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: .2rem 0 .4rem; }
+.podest .pl { font-size: 1.3rem; opacity: .85; }
 @keyframes hochwachsen { from { transform: scaleY(0); } }
 
 /* ---------- Pub-Leiste (Antworten pro Team) ---------- */
@@ -349,8 +351,6 @@ h1, h2, h3, .zier { font-family: var(--schrift-zier); font-weight: 700; }
   .optionen { grid-template-columns: 1fr; }
 }
 
-/* ---------- Ausbaustufe 2: Handy-Nummer ---------- */
-.handy-nr { margin-left: .6rem; padding: .05rem .6rem; border-radius: .5rem; background: var(--tafel-3); color: var(--gold); font-weight: 800; white-space: nowrap; }
 
 /* ---------- Ausbaustufe 3: Live-Verbindung ---------- */
 .live-box { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid rgba(244,241,232,.15); text-align: left; }

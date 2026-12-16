@@ -59,14 +59,6 @@
   }
   function rangfolge() { return S.teams.map((t, i) => ({ i, t, p: punkte(i) })).sort((a, b) => b.p - a.p); }
 
-  function aktStufe() { return S.phase === "spiel" && S.spielStufe ? S.spielStufe : S.setup.stufe; }
-  // feste Nummer der Frage auf der Handy-Antwortkarte (Ausbaustufe 2), null falls keine Handy-Datei
-  function handyNr(f) {
-    const st = aktStufe();
-    if (!f || !window.MQ_HANDY || !window.QUIZ_HANDY || !window.QUIZ_HANDY[st]) return null;
-    const i = MQ_HANDY.liste(FRAGEN, st).indexOf(f);
-    return i < 0 ? null : i + 1;
-  }
 
   function loesungText(f) {
     if (f.typ === "wahrschwindel") return f.loesung ? "WAHR" : "SCHWINDEL";
@@ -98,11 +90,6 @@
       if (f.typ === "wahrschwindel" && typeof f.loesung !== "boolean") fehler.push(n + ": Lösung muss true oder false sein");
       if (f.typ === "schaetzen" && typeof f.loesung !== "number") fehler.push(n + ": Lösung muss eine Zahl sein");
       if (f.typ === "fehler" && !Array.isArray(f.zeilen)) fehler.push(n + ": Feld „zeilen“ (Beweisschritte) fehlt");
-    });
-    if (window.MQ_HANDY) STUFEN.forEach(s => {
-      const abw = MQ_HANDY.abweichung(FRAGEN, s.id);
-      if (abw) fehler.push("Handy-Datei daten/" + s.id + "-ohne-loesung.js " + (abw === "fehlt" ? "fehlt" : "passt nicht mehr zu den Fragen") +
-        " – mit werkzeuge/handy-daten.html neu erzeugen (sonst stimmen die Fragenummern auf den Handys nicht)");
     });
     if (fehler.length) {
       const w = $("#warnleiste");
@@ -224,11 +211,11 @@
     if (typeof QRCode === "undefined") { el.innerHTML = '<p style="color:#333;font-size:1rem;margin:0">QR-Bibliothek nicht geladen<br>(offline?)</p>'; return; }
     new QRCode(el, { text: url, width: groesse, height: groesse, correctLevel: QRCode.CorrectLevel.M });
   }
-  // Adresse im QR-Code: Grundadresse + Stufe (für die Fragetexte) + ggf. Live-Raumcode
+  // Adresse im QR-Code: Grundadresse + ggf. Live-Raumcode
   function qrZiel() {
     const basis = handyUrl();
-    const param = "stufe=" + encodeURIComponent(aktStufe() || "") + (S.setup.live && S.setup.raum ? "&raum=" + S.setup.raum : "");
-    return basis + (basis.includes("?") ? "&" : "?") + param;
+    if (!(S.setup.live && S.setup.raum)) return basis;
+    return basis + (basis.includes("?") ? "&" : "?") + "raum=" + S.setup.raum;
   }
   function qrNeu() { if (ui.qrMalen) ui.qrMalen(); }
   function initQr() {
@@ -275,8 +262,8 @@
     const f = imSpiel ? aktFrage() : null;
     const frageSchritt = imSpiel && ["frage", "timer", "karten", "klau", "aufgeloest", "erklaerung"].includes(S.schritt);
     return {
-      typ: "status", stufe: aktStufe(), modus: S.setup.modus,
-      nr: frageSchritt ? handyNr(f) : null,
+      typ: "status", modus: S.setup.modus,
+      nr: frageSchritt ? S.pos + 1 : null,          // nur die laufende Nummer im Spiel, kein Fragetext
       offen: !!(frageSchritt && modus() === "pub" && f.typ !== "experiment" && ["frage", "timer", "karten"].includes(S.schritt) && !S.q.aufgeloest)
     };
   }
@@ -619,9 +606,7 @@
     const r = aktRunde(), kat = KATS[r.kategorie] || { name: r.kategorie, symbol: "" };
     $("#k-runde").textContent = "Runde " + (S.ablauf[S.pos].r + 1) + "/" + S.runden.length + " · " + kat.symbol + " " + kat.name;
     const zwischen = ["einsatz", "rundenstart", "rundenende", "ende"].includes(S.schritt);
-    const hnr = zwischen ? null : handyNr(aktFrage());
-    $("#k-nummer").innerHTML = zwischen ? "" : "Frage " + (S.pos + 1) + " von " + S.ablauf.length +
-      (hnr ? ' <span class="handy-nr" title="Nummer zum Eintippen auf der Handy-Antwortkarte">📱 Nr. ' + hnr + "</span>" : "");
+    $("#k-nummer").textContent = zwischen ? "" : "Frage " + (S.pos + 1) + " von " + S.ablauf.length;
     let badges = "";
     if (S.setup.live) badges += `<span class="pille live ${live.ok ? "" : "aus"}" title="${esc(live.status)}">📶 ${live.anzahl}</span> `;
     if (S.ablauf[S.pos].gauss && !zwischen) badges += '<span class="pille gauss">👑 Gauß-Frage ×2</span> ';
@@ -682,7 +667,7 @@
     const pod = [r[1], r[0], r[2]].map((x, n) => {
       if (!x) return "<div style='visibility:hidden'></div>";
       const h = [14, 20, 10][n];
-      return `<div style="height:${h}rem;background:${x.t.farbe};color:${kontrast(x.t.farbe)};animation-delay:${[0.4, 0.8, 0][n]}s">${n === 1 ? '<span class="krone">👑</span>' : ""}<span class="pp">${x.p}</span><span>${esc(x.t.name)}</span><span>${[2, 1, 3][n]}. Platz</span></div>`;
+      return `<div style="min-height:${h}rem;background:${x.t.farbe};color:${kontrast(x.t.farbe)};animation-delay:${[0.4, 0.8, 0][n]}s">${n === 1 ? '<span class="krone">👑</span>' : ""}<span class="pp">${x.p}</span><span class="pn" title="${esc(x.t.name)}">${esc(x.t.name)}</span><span class="pl">${[2, 1, 3][n]}. Platz</span></div>`;
     }).join("");
     return `<div class="zentriert"><h2>Siegerehrung</h2><div class="podest">${pod}</div></div>`;
   }

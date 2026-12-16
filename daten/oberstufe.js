@@ -275,7 +275,7 @@ window.QUIZ_FRAGEN.push(
   erklaerung: "Die Höhe des vierten Beins über dem Boden hängt stetig vom Drehwinkel ab. Bei 0° ist sie positiv, nach 90° negativ – also gibt es dazwischen eine Nullstelle.",
   wusstest_du: "Für rechteckige Tische wurde der Satz erst 2007 bewiesen.",
   tipp: "Von plus nach minus kommt man nicht ohne Null.",
-  lehrerhinweis: "Danach Live-Experiment möglich.",
+  lehrerhinweis: "Danach Live-Experiment möglich – mit einem Stuhl oder Tisch, bei dem alle Beine intakt und gleich lang sind.",
   fangfrage: false, schwierigkeit: 2
 },
 {

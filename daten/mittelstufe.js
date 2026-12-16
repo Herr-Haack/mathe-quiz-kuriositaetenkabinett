@@ -116,7 +116,7 @@ window.QUIZ_FRAGEN.push(
   erklaerung: "Dreht man den Tisch um höchstens 90°, gibt es eine Stelle, an der alle vier Beine den Boden berühren. Aber Achtung: Die Platte ist dann nicht unbedingt waagerecht!",
   wusstest_du: "Für rechteckige Tische wurde der Satz erst 2007 bewiesen.",
   tipp: "Drehen hilft. Aber Wasserwaagen sind enttäuscht.",
-  lehrerhinweis: "Fangfrage: „exakt waagerecht“ ist falsch. Danach Live-Experiment mit einem kippelnden Tisch.",
+  lehrerhinweis: "Fangfrage: „exakt waagerecht“ ist falsch. Danach Live-Experiment mit einem kippelnden Tisch oder Stuhl, bei dem alle Beine intakt und gleich lang sind.",
   fangfrage: true, schwierigkeit: 2
 },
 {
@@ -461,10 +461,10 @@ window.QUIZ_FRAGEN.push(
   stufen: ["mittelstufe", "oberstufe"],
   kategorie: "experiment",
   typ: "experiment",
-  frage: "Live-Experiment: Sucht im Raum einen kippelnden Tisch oder Stuhl. Dreht ihn langsam auf der Stelle. Findet ihr eine Position, in der er nicht mehr kippelt?",
+  frage: "Live-Experiment: Sucht im Raum einen Stuhl oder Tisch, der kippelt – aber nur wegen des unebenen Bodens. <b>Wichtig: Alle Beine müssen intakt und gleich lang sein</b> (kein abgebrochenes, verbogenes oder gekürztes Bein, kein fehlender Gleiter). Dreht ihn langsam auf der Stelle. Findet ihr eine Position, in der er nicht mehr kippelt?",
   erklaerung: "Nach höchstens einer Vierteldrehung muss es eine solche Stelle geben – sofern der Boden nicht zu stark geneigt ist und die Beine gleich lang sind.",
   wusstest_du: "Ist ein Bein kürzer, hilft Drehen leider nicht – dann hilft nur der Bierdeckel.",
-  lehrerhinweis: "Funktioniert am besten auf Fliesen oder Pflaster.",
+  lehrerhinweis: "Vorher prüfen: Alle Beine (inkl. Gleiter/Kappen) müssen intakt und gleich lang sein, sonst funktioniert das Experiment nicht. Am besten auf Fliesen oder Pflaster.",
   fangfrage: false, schwierigkeit: 1
 }
 );
